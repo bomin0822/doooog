@@ -46,6 +46,10 @@ interface FurStrand {
   drift: number;
   rising: boolean;
   opacity: number;
+  swayAmount: number;
+  swaySpeed: number;
+  swayPhase: number;
+  tipLift: number;
 }
 
 interface FurDimple {
@@ -298,7 +302,7 @@ function spawnFurStrands(
     const d = vDist(v, { x: tx, y: ty });
     if (d > RADIUS) continue;
 
-    if (Math.random() > 0.08) continue;
+    if (Math.random() > 0.16) continue;
 
     const outAngle = Math.atan2(dy, dx);
     const spread = (Math.random() - 0.5) * 1.4;
@@ -314,23 +318,27 @@ function spawnFurStrands(
       y: v.y + (Math.random() - 0.5) * 10,
       angle: finalAngle,
       length: isRising
-        ? (12 + Math.random() * 22) * dispScale
-        : (6 + Math.random() * 10) * dispScale,
+        ? (20 + Math.random() * 34) * dispScale
+        : (12 + Math.random() * 18) * dispScale,
       curl: (Math.random() - 0.5) * 1.0,
       life: 0,
-      maxLife: isRising ? (45 + Math.random() * 35) : (30 + Math.random() * 25),
+      maxLife: isRising ? (60 + Math.random() * 45) : (42 + Math.random() * 32),
       thickness: isRising
         ? (0.4 + Math.random() * 0.7)
         : (0.5 + Math.random() * 0.8),
       drift: (Math.random() - 0.5) * 0.4,
       rising: isRising,
       opacity: 0.25 + Math.random() * 0.75,
+      swayAmount: 0.12 + Math.random() * 0.28,
+      swaySpeed: 0.9 + Math.random() * 1.5,
+      swayPhase: Math.random() * Math.PI * 2,
+      tipLift: 0.08 + Math.random() * 0.18,
     });
   }
 
   if (dragDist > 8) {
     const dragAngle = Math.atan2(dragDy, dragDx);
-    const count = Math.min(Math.floor(dragDist / 12), 3);
+    const count = Math.min(Math.floor(dragDist / 8), 6);
     for (let i = 0; i < count; i++) {
       const edgeAngle = dragAngle + Math.PI + (Math.random() - 0.5) * 1.8;
       const r = 15 + Math.random() * 50;
@@ -338,14 +346,18 @@ function spawnFurStrands(
         x: tx + Math.cos(edgeAngle) * r,
         y: ty + Math.sin(edgeAngle) * r,
         angle: edgeAngle + (Math.random() - 0.5) * 0.8,
-        length: 14 + Math.random() * 22,
+        length: 20 + Math.random() * 30,
         curl: (Math.random() - 0.5) * 0.8,
         life: 0,
-        maxLife: 50 + Math.random() * 30,
+        maxLife: 65 + Math.random() * 40,
         thickness: 0.3 + Math.random() * 0.6,
         drift: (Math.random() - 0.5) * 0.4,
         rising: true,
         opacity: 0.2 + Math.random() * 0.8,
+        swayAmount: 0.18 + Math.random() * 0.32,
+        swaySpeed: 1.1 + Math.random() * 1.7,
+        swayPhase: Math.random() * Math.PI * 2,
+        tipLift: 0.1 + Math.random() * 0.2,
       });
     }
   }
@@ -389,7 +401,10 @@ function drawFurStrands(
   ctx: CanvasRenderingContext2D,
   strands: FurStrand[],
   dpr: number,
+  phase: number,
 ) {
+  const globalWind = Math.sin(phase * 16) * 0.12 + Math.sin(phase * 7) * 0.05;
+
   for (const f of strands) {
     const t = f.life / f.maxLife;
     const fadeIn = Math.min(t * 4, 1);
@@ -401,11 +416,21 @@ function drawFurStrands(
     const py = f.y * dpr;
     const len = f.length * dpr;
     const thick = f.thickness * dpr;
+    const sway =
+      Math.sin(phase * f.swaySpeed + f.swayPhase) * f.swayAmount + globalWind;
+    const dynamicAngle = f.angle + sway;
+    const lift = Math.cos(phase * (f.swaySpeed * 0.7) + f.swayPhase) * len * f.tipLift;
 
-    const ex = px + Math.cos(f.angle) * len;
-    const ey = py + Math.sin(f.angle) * len;
-    const cpx = (px + ex) / 2 + Math.sin(f.angle) * f.curl * len * 0.5;
-    const cpy = (py + ey) / 2 - Math.cos(f.angle) * f.curl * len * 0.5;
+    const ex = px + Math.cos(dynamicAngle) * len;
+    const ey = py + Math.sin(dynamicAngle) * len - lift;
+    const cpx =
+      (px + ex) / 2 +
+      Math.sin(dynamicAngle) * f.curl * len * 0.8 +
+      Math.cos(phase * f.swaySpeed + f.swayPhase) * len * 0.12;
+    const cpy =
+      (py + ey) / 2 -
+      Math.cos(dynamicAngle) * f.curl * len * 0.8 -
+      Math.abs(sway) * len * 0.18;
 
     const strandAlpha = alpha * f.opacity;
 
@@ -754,14 +779,18 @@ export default function PetCanvas() {
             x: v.x + (Math.random() - 0.5) * 8,
             y: v.y + (Math.random() - 0.5) * 8,
             angle: a,
-            length: 14 + Math.random() * 24,
+            length: 22 + Math.random() * 34,
             curl: (Math.random() - 0.5) * 0.9,
             life: 0,
-            maxLife: 50 + Math.random() * 40,
+            maxLife: 65 + Math.random() * 50,
             thickness: 0.3 + Math.random() * 0.7,
             drift: (Math.random() - 0.5) * 0.6,
             rising: true,
             opacity: 0.2 + Math.random() * 0.8,
+            swayAmount: 0.2 + Math.random() * 0.35,
+            swaySpeed: 1.1 + Math.random() * 1.8,
+            swayPhase: Math.random() * Math.PI * 2,
+            tipLift: 0.1 + Math.random() * 0.22,
           });
         }
       }
@@ -797,8 +826,8 @@ export default function PetCanvas() {
       tickFurStrands(s.furStrands);
       tickDimples(s.dimples);
 
-      if (s.furStrands.length > 500) {
-        s.furStrands.splice(0, s.furStrands.length - 500);
+      if (s.furStrands.length > 900) {
+        s.furStrands.splice(0, s.furStrands.length - 900);
       }
 
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -815,7 +844,7 @@ export default function PetCanvas() {
 
       drawDimples(ctx, s.dimples, s.touches, dpr, s.phase);
       drawGlow(ctx, s.touches, dpr);
-      drawFurStrands(ctx, s.furStrands, dpr);
+      drawFurStrands(ctx, s.furStrands, dpr, s.phase);
 
       s.raf = requestAnimationFrame(loop);
     }
