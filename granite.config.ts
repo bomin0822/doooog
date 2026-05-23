@@ -15,6 +15,9 @@ export default defineConfig({
       build: "vite build",
     },
   },
-  permissions: [],
+  permissions: [
+    { name: "photos", access: ["read"] },
+    { name: "camera", access: ["capture"] },
+  ],
   outdir: "dist",
 });
